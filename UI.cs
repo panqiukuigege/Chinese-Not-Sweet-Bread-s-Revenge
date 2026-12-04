@@ -46,7 +46,7 @@ internal static class UI
         return p;
     }
 
-    public static List<UIButton> BuildMainMenu(Action<int> selectDiff, Action exit)
+    public static List<UIButton> BuildMainMenu(Action<int> selectDiff, Action keybind, Action exit)
     {
         var list = new List<UIButton>();
         for (int i = 0; i < Difficulties.All.Count; i++)
@@ -65,7 +65,13 @@ internal static class UI
         }
         list.Add(new UIButton
         {
-            Rect = new RectangleF(560, 640, 160, 44),
+            Rect = new RectangleF(460, 628, 160, 44),
+            Text = "键位绑定",
+            OnClick = keybind,
+        });
+        list.Add(new UIButton
+        {
+            Rect = new RectangleF(660, 628, 160, 44),
             Text = "退出游戏",
             OnClick = exit,
             Accent = Color.FromArgb(130, 70, 45),

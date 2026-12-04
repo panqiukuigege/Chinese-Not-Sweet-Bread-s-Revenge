@@ -107,9 +107,17 @@ public class Minion
     public float Vx;
     public float HopT;
     public int Hp;
+    public int MaxHp;
     public float HitFlash;
     public bool Dead;
     public float SpawnT;
+}
+
+public class HealPickup
+{
+    public float X, Y;
+    public float Life = 8f, MaxLife = 8f;
+    public int Heal = 20; // 一块鸡肉回血量
 }
 
 public class MoldBlob

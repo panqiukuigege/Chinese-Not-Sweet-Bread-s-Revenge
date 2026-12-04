@@ -71,9 +71,19 @@ internal class GameForm : Form
         Capturing = null;
         Sel = 0;
         TimeVis = 0;
-        Buttons = UI.BuildMainMenu(StartGame, CloseApp);
+        Buttons = UI.BuildMainMenu(StartGame, OpenKeybindMenu, CloseApp);
         _input.Reset();
         Log.Info("进入主菜单");
+    }
+
+    private void OpenKeybindMenu()
+    {
+        Page = PausePage.Keybind;
+        Sel = 0;
+        Capturing = null;
+        RebindMsg = "";
+        Buttons = UI.BuildKeybind(StartCapture, EnterMainMenu);
+        Log.Info("打开主菜单键位绑定");
     }
 
     private void StartGame(int idx)
@@ -237,6 +247,8 @@ internal class GameForm : Form
                 else ResumeGame();
                 break;
             case GameState.MainMenu:
+                if (Page == PausePage.Keybind) EnterMainMenu();
+                break;
             case GameState.Win:
             case GameState.Lose:
                 break;
@@ -360,44 +372,56 @@ internal class GameForm : Form
         Keys ult = ConfigManager.GetKey(ConfigManager.Ultimate);
         _script = new List<(float, Action)>
         {
+            // --- 主菜单 + 主菜单键位绑定页 ---
             (0.6f, () => Shot("01_mainmenu")),
-            (0.9f, () => SynthKey(Keys.Enter)),                    // 选中「简单」开始
-            (2.9f, () => World!.DebugTeleportNearBoss()),
-            (3.0f, () => SynthKey(atk)),                           // 普攻摔打
-            (3.3f, () => SynthKey(skill)),                         // 喷消毒剂
-            (3.6f, () => World!.DebugForceSkill("summon")),        // 召唤小兵
-            (3.9f, () => Shot("02_combat")),
-            (4.2f, () => World!.DebugForceSkill("mold")),          // 释放霉菌
-            (4.5f, () => Shot("03_mold")),
-            (5.5f, () => World!.DebugSetPlayerHp(100)),            // 防意外死亡
-            (6.3f, () => World!.DebugTeleportNearBoss()),
-            (6.6f, () => SynthKey(ult)),                           // 大技能:吃一口
-            (6.9f, () => Shot("04_ultimate")),
-            (7.9f, () => World!.DebugForceSkill("fall")),          // 馒头从天而降
-            (9.0f, () => World!.DebugSetPlayerHp(100)),
-            (9.4f, () => Shot("05_falling")),
-            (9.5f, () => SynthKey(Keys.Escape)),                   // 打开暂停菜单
-            (9.7f, () => Shot("06_pause")),
-            (10.0f, () => SynthKey(Keys.Down)),                    // 选中「键位绑定」
-            (10.2f, () => SynthKey(Keys.Enter)),
-            (10.5f, () => Shot("07_keybind")),
-            (10.8f, () => SynthKey(Keys.Escape)),                  // 返回暂停菜单
-            (11.1f, () => SynthKey(Keys.Escape)),                  // 继续游戏
-            (11.5f, () => World!.DebugSetBossHp(40)),
-            (11.6f, () => World!.DebugTeleportNearBoss()),
-            (11.8f, () => SynthKey(atk)),                          // 一击必杀(40伤)
-            (12.9f, () => SynthKey(atk)),                          // 备份普攻,防上一击miss
-            (13.0f, () => Shot("08_win")),
-            (13.8f, () => SynthKey(Keys.Enter)),                   // 返回主菜单
-            (14.2f, () => SynthKey(Keys.Right)),
-            (14.4f, () => SynthKey(Keys.Right)),
-            (14.6f, () => SynthKey(Keys.Right)),                   // 选中「极限」
-            (14.9f, () => SynthKey(Keys.Enter)),                   // 开始
-            (15.2f, () => World!.DebugSetPlayerHp(10)),
-            (15.5f, () => World!.DebugForceSkill("fall")),         // 天降击杀玩家
-            (17.8f, () => Shot("09_lose")),
-            (18.0f, () => SynthKey(Keys.Right)),                   // 选中「退出游戏」
-            (18.3f, () => SynthKey(Keys.Enter)),                   // 退出
+            (0.75f, () => { for (int i = 0; i < 4; i++) SynthKey(Keys.Right); }), // 选中「键位绑定」
+            (0.9f, () => SynthKey(Keys.Enter)),                    // 进入主菜单键位页
+            (1.2f, () => Shot("01b_keybind_menu")),
+            (1.5f, () => SynthKey(Keys.Escape)),                   // 返回主菜单
+            (1.8f, () => SynthKey(Keys.Enter)),                    // 选中「简单」开始
+            // --- 战斗 ---
+            (3.8f, () => World!.DebugTeleportNearBoss()),
+            (3.9f, () => SynthKey(atk)),                           // 普攻摔打
+            (4.2f, () => SynthKey(skill)),                         // 喷消毒剂
+            (4.5f, () => World!.DebugForceSkill("summon")),        // 召唤小兵
+            (4.8f, () => Shot("02_combat")),
+            (5.1f, () => World!.DebugForceSkill("mold")),          // 释放霉菌
+            (5.4f, () => Shot("03_mold")),
+            (6.0f, () => World!.DebugSpawnPickup(150)),            // 放置鸡肉(供截图验证,玩家踩不到)
+            (6.4f, () => World!.DebugSetPlayerHp(100)),            // 防意外死亡
+            (7.2f, () => World!.DebugTeleportNearBoss()),
+            (7.5f, () => SynthKey(ult)),                           // 大技能:吃一口
+            (7.8f, () => Shot("04_ultimate")),
+            (8.8f, () => World!.DebugForceSkill("fall")),          // 馒头之神从天而降
+            (9.5f, () => World!.DebugSetPlayerHp(60)),             // 先扣血,让鸡肉回血有实际效果
+            (9.7f, () => World!.DebugSpawnPickup(World!.Player.X)), // 放玩家脚下,验证回血机制
+            (9.9f, () => World!.DebugSetPlayerHp(100)),
+            (10.3f, () => Shot("05_falling")),
+            // --- 暂停菜单 + 键位绑定页 ---
+            (10.4f, () => SynthKey(Keys.Escape)),                  // 打开暂停菜单
+            (10.6f, () => Shot("06_pause")),
+            (10.9f, () => SynthKey(Keys.Down)),                    // 选中「键位绑定」
+            (11.1f, () => SynthKey(Keys.Enter)),
+            (11.4f, () => Shot("07_keybind")),
+            (11.7f, () => SynthKey(Keys.Escape)),                  // 返回暂停菜单
+            (12.0f, () => SynthKey(Keys.Escape)),                  // 继续游戏
+            // --- 胜利 ---
+            (12.4f, () => World!.DebugSetBossHp(40)),
+            (12.5f, () => World!.DebugTeleportNearBoss()),
+            (12.7f, () => SynthKey(atk)),                          // 一击必杀(40伤)
+            (13.8f, () => SynthKey(atk)),                          // 备份普攻,防上一击miss
+            (13.9f, () => Shot("08_win")),
+            (14.7f, () => SynthKey(Keys.Enter)),                   // 返回主菜单
+            // --- 失败(极限难度) ---
+            (15.1f, () => SynthKey(Keys.Right)),
+            (15.3f, () => SynthKey(Keys.Right)),
+            (15.5f, () => SynthKey(Keys.Right)),                   // 选中「极限」
+            (15.8f, () => SynthKey(Keys.Enter)),                   // 开始
+            (16.1f, () => World!.DebugSetPlayerHp(10)),
+            (16.4f, () => World!.DebugForceSkill("fall")),         // 天降击杀玩家
+            (18.7f, () => Shot("09_lose")),
+            (18.9f, () => SynthKey(Keys.Right)),                   // 选中「退出游戏」
+            (19.2f, () => SynthKey(Keys.Enter)),                   // 退出
         };
         Log.Info($"[AUTOTEST] 测试脚本已就绪,共 {_script.Count} 步");
     }

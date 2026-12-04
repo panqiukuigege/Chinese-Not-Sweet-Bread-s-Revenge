@@ -35,6 +35,21 @@ internal static class Renderer
             case GameState.MainMenu:
                 DrawBackground(g, null);
                 DrawMainMenu(f, g);
+                if (f.Page == PausePage.Keybind)
+                {
+                    // 主菜单键位绑定:菜单暗化 + 面板
+                    using (var overlay = new SolidBrush(Color.FromArgb(170, 8, 6, 10)))
+                        g.FillRectangle(overlay, 0, 0, GameConst.ScreenW, GameConst.ScreenH);
+                    var panel = new RectangleF(300, 130, 680, 470);
+                    using (var path = UI.RoundedRect(panel, 24))
+                    {
+                        using var fill = new SolidBrush(Color.FromArgb(235, 44, 38, 44));
+                        g.FillPath(fill, path);
+                        using var pen = new Pen(Palette.Gold, 3);
+                        g.DrawPath(pen, path);
+                    }
+                    DrawKeybindPage(f, g);
+                }
                 break;
             case GameState.Playing:
             case GameState.Paused:
@@ -116,6 +131,7 @@ internal static class Renderer
         foreach (var p in w.Puddles) DrawPuddle(g, w, p);
         foreach (var fl in w.Falling) DrawFalling(g, w, fl);
         foreach (var m in w.Minions) DrawMinion(g, w, m);
+        foreach (var h in w.Pickups) DrawPickup(g, w, h);
         if (!w.Boss.Dead) DrawBoss(g, w);
         DrawPlayer(g, w);
         foreach (var bl in w.Blobs) DrawMoldBlob(g, bl);
@@ -128,7 +144,7 @@ internal static class Renderer
         DrawHud(g, w);
     }
 
-    // ================= Boss:脆脆馒头 =================
+    // ================= Boss:馒头之神 =================
 
     private static void DrawBoss(Graphics g, GameWorld w)
     {
@@ -222,7 +238,7 @@ internal static class Renderer
         }
 
         DrawHealthBar(g, cx - 130, baseY - hh - 70, 260, 16, b.Hp, b.MaxHp,
-            Color.FromArgb(232, 90, 76), Color.FromArgb(40, 30, 28), "脆脆馒头", FTiny);
+            Color.FromArgb(232, 90, 76), Color.FromArgb(40, 30, 28), "馒头之神", FTiny);
     }
 
     private static void DrawBossFace(Graphics g, GameWorld w, float cx, float eyeY)
@@ -308,6 +324,37 @@ internal static class Renderer
         if (m.HitFlash > 0)
             using (var flash = new SolidBrush(Color.FromArgb(140, 255, 255, 255)))
                 g.FillEllipse(flash, m.X - ww, baseY - hh, ww * 2, hh * 1.4f);
+
+        // 名称与血条
+        DrawFloatAbove(g, "脆脆馒头小兵", m.X, baseY - 92, Color.FromArgb(235, 220, 190), FTiny);
+        DrawHealthBar(g, m.X - 20, baseY - 66, 40, 5, m.Hp, m.MaxHp,
+            Color.FromArgb(232, 90, 76), Color.FromArgb(40, 30, 28), null, null);
+    }
+
+    private static void DrawPickup(Graphics g, GameWorld w, HealPickup h)
+    {
+        if (h.Life < 2f && (int)(h.Life * 6) % 2 == 0) return; // 消失前闪烁
+        float bob = (float)Math.Sin(w.Time * 4) * 4;
+        float cx = h.X, gy = h.Y + bob;
+
+        // 地面光环
+        using (var glow = new SolidBrush(Color.FromArgb(70, 140, 240, 160)))
+            g.FillEllipse(glow, cx - 20, gy - 10, 40, 12);
+
+        // 鸡腿
+        using (var meat = new SolidBrush(Color.FromArgb(214, 146, 62)))
+            g.FillEllipse(meat, cx - 9, gy - 26, 18, 16);
+        using (var skin = new SolidBrush(Color.FromArgb(255, 205, 130)))
+            g.FillEllipse(skin, cx - 5, gy - 24, 10, 9);
+        using var bone = new Pen(Color.FromArgb(245, 240, 230), 3);
+        g.DrawLine(bone, cx + 8, gy - 18, cx + 16, gy - 28);
+        using (var knob = new SolidBrush(Color.FromArgb(245, 240, 230)))
+        {
+            g.FillEllipse(knob, cx + 14, gy - 33, 6, 6);
+            g.FillEllipse(knob, cx + 19, gy - 38, 6, 6);
+        }
+
+        DrawFloatAbove(g, "鸡肉", cx, gy - 52, Color.FromArgb(255, 220, 170), FTiny);
     }
 
     private static void DrawMoldBlob(Graphics g, MoldBlob bl)
@@ -656,7 +703,7 @@ internal static class Renderer
     }
 
     private static void DrawHealthBar(Graphics g, float x, float y, float w, float h,
-        int hp, int maxHp, Color fillColor, Color bgColor, string label, Font font)
+        int hp, int maxHp, Color fillColor, Color bgColor, string? label, Font? font)
     {
         using (var bg = new SolidBrush(bgColor))
         using (var path = UI.RoundedRect(new RectangleF(x, y, w, h), h / 2))
@@ -665,15 +712,26 @@ internal static class Renderer
         if (ratio > 0)
         {
             using var fill = new SolidBrush(fillColor);
-            using (var path = UI.RoundedRect(new RectangleF(x + 2, y + 2, (w - 4) * ratio, h - 4), (h - 4) / 2))
-                g.FillPath(fill, path);
+            if (h < 8)
+            {
+                // 小血条(小兵)不用内缩,否则抗锯齿会把颜色全抹掉
+                g.FillRectangle(fill, x, y, w * ratio, h);
+            }
+            else
+            {
+                using (var path = UI.RoundedRect(new RectangleF(x + 2, y + 2, (w - 4) * ratio, h - 4), (h - 4) / 2))
+                    g.FillPath(fill, path);
+            }
         }
         using (var border = new Pen(Color.FromArgb(200, 255, 240, 220), 2))
         using (var path2 = UI.RoundedRect(new RectangleF(x, y, w, h), h / 2))
             g.DrawPath(border, path2);
-        using var text = new SolidBrush(Color.White);
-        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString($"{label} {hp}/{maxHp}", font, text, new RectangleF(x, y - 2, w, h), sf);
+        if (!string.IsNullOrEmpty(label) && font != null)
+        {
+            using var text = new SolidBrush(Color.White);
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString($"{label} {hp}/{maxHp}", font, text, new RectangleF(x, y - 2, w, h), sf);
+        }
     }
 
     private static void DrawSkillIcon(Graphics g, float x, float y, string name, Keys key,
@@ -750,15 +808,15 @@ internal static class Renderer
             g.DrawString($"天降伤害 {d.FallDamage}  碰撞 {d.ContactDamage}", FSmall, stat, new RectangleF(rect.X, rect.Y + 206, rect.Width, 24), sf);
         }
 
-        // 退出按钮(最后一项)
-        if (f.Buttons.Count > 0)
-            UI.DrawButton(g, f.Buttons[^1], f.Sel == f.Buttons.Count - 1, f.MousePos, FMid);
+        // 底部按钮(键位绑定 / 退出游戏)
+        if (f.Buttons.Count > 0 && f.Buttons[0].Card)
+            UI.DrawButtons(g, f.Buttons, f.Sel, f.MousePos, FMid);
 
         using var foot = new SolidBrush(Color.FromArgb(200, 255, 250, 240));
         var fsf = new StringFormat { Alignment = StringAlignment.Center };
         g.DrawString("鼠标 / 方向键 选择 · 回车确认 · 战斗中 ESC 暂停", FSmall, foot,
-            new RectangleF(0, 648, GameConst.ScreenW, 24), fsf);
-        g.DrawString("v1.0.0 · MiniEggyStudio", FTiny, foot,
+            new RectangleF(0, 690, GameConst.ScreenW, 22), fsf);
+        g.DrawString("v1.1.0 · MiniEggyStudio", FTiny, foot,
             new RectangleF(GameConst.ScreenW - 230, GameConst.ScreenH - 24, 220, 18),
             new StringFormat { Alignment = StringAlignment.Far });
     }

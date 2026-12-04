@@ -12,6 +12,7 @@ internal class GameWorld
     public List<MoldBlob> Blobs = new();
     public List<Puddle> Puddles = new();
     public List<FallingMantou> Falling = new();
+    public List<HealPickup> Pickups = new();
     public List<SprayWave> Sprays = new();
     public List<Particle> Particles = new();
     public List<FloatText> Texts = new();
@@ -63,6 +64,7 @@ internal class GameWorld
         UpdatePuddles(dt);
         UpdateFalling(dt);
         UpdateSprays(dt);
+        UpdatePickups(dt);
         CheckBossContact();
     }
 
@@ -133,19 +135,20 @@ internal class GameWorld
             BossDamage(AttackDamage, "摔打");
             Boss.Bounce = Math.Max(Boss.Bounce, 90);
             Boss.HitFlash = 0.12f;
-            // 摔打冲击波波及馒头脚下的小兵
-            foreach (var m in Minions)
-            {
-                if (!m.Dead && Math.Abs(m.X - Boss.X) < 170)
-                    DamageMinion(m, 40);
-            }
             SpawnCrumbs(Boss.X, Boss.Y - 60, 10);
             Shake = Math.Max(Shake, 5);
             SoundFx.Hit();
         }
         else
         {
-            Log.Info("普攻挥空(离馒头太远)");
+            Log.Info("普攻挥空(离馒头之神太远)");
+        }
+
+        // 摔打冲击波波及玩家身边的小兵(即使没够到 Boss 也能拍死小兵)
+        foreach (var m in Minions)
+        {
+            if (!m.Dead && Math.Abs(m.X - p.X) < 240)
+                DamageMinion(m, 40);
         }
     }
 
@@ -155,7 +158,7 @@ internal class GameWorld
         if (p.SkillCd > 0 || p.SkillAnim > 0) return;
         p.SkillAnim = 0.3f;
         p.SkillCd = SkillCdTime;
-        p.FacingRight = Boss.X > p.X;
+        // 朝向由移动决定(UpdatePlayer 中已按移动方向更新 FacingRight),消毒剂跟随玩家面朝方向
         float dir = p.FacingRight ? 1 : -1;
         Sprays.Add(new SprayWave { X = p.X + dir * 30, Y = p.Y - 60, Vx = 700 * dir });
         SpawnSpray(p.X + dir * 20, p.Y - 60, 6);
@@ -180,6 +183,13 @@ internal class GameWorld
         BossDamage(UltimateDamage, "大快朵颐");
         Boss.Stun = 1.6f;
         Boss.HitFlash = 0.15f;
+
+        // 这一口的冲击把周围的小兵也崩掉了
+        foreach (var m in Minions)
+        {
+            if (!m.Dead && Math.Abs(m.X - p.X) < 300)
+                DamageMinion(m, 50);
+        }
 
         int healed = Math.Min(UltimateHeal, p.MaxHp - p.Hp);
         if (healed > 0)
@@ -218,9 +228,9 @@ internal class GameWorld
         switch (b.Action)
         {
             case BossAction.None:
-                if (b.SummonCd <= 0) StartTelegraph(BossAction.TelegraphSummon, 0.55f, "准备召唤脆脆小兵");
+                if (b.SummonCd <= 0) StartTelegraph(BossAction.TelegraphSummon, 0.55f, "准备召唤脆脆馒头小兵");
                 else if (b.MoldCd <= 0) StartTelegraph(BossAction.TelegraphMold, 0.5f, "准备释放霉菌");
-                else if (b.FallCd <= 0) StartTelegraph(BossAction.TelegraphFall, 1.15f, "准备天降馒头");
+                else if (b.FallCd <= 0) StartTelegraph(BossAction.TelegraphFall, 1.15f, "准备从天而降");
                 break;
             case BossAction.TelegraphSummon:
                 b.Telegraph -= dt;
@@ -251,7 +261,7 @@ internal class GameWorld
     {
         Boss.Action = action;
         Boss.Telegraph = duration;
-        Log.Info($"馒头{what}(前摇 {duration:0.00}s)");
+        Log.Info($"馒头之神{what}(前摇 {duration:0.00}s)");
     }
 
     private void DoSummon()
@@ -262,14 +272,15 @@ internal class GameWorld
             float side = _rng.Next(2) == 0 ? -1 : 1;
             Minions.Add(new Minion
             {
-                X = Math.Clamp(Boss.X + side * Rng(70, 190), 50, 1230),
+                X = Math.Clamp(Boss.X + side * Rng(200, 320), 50, 1230),
                 Hp = Difficulty.MinionHp,
+                MaxHp = Difficulty.MinionHp,
             });
         }
         Boss.SummonCd = Difficulty.SummonCd;
         SpawnSpores(Boss.X - 30, Boss.Y - 110, 14);
         SoundFx.Big();
-        Log.Info($"馒头召唤了{n}个脆脆小兵(小兵HP {Difficulty.MinionHp})");
+        Log.Info($"馒头之神召唤了{n}个脆脆馒头小兵(小兵HP {Difficulty.MinionHp})");
     }
 
     private void DoMold()
@@ -291,7 +302,7 @@ internal class GameWorld
         }
         Boss.MoldCd = Difficulty.MoldCd;
         SoundFx.Big();
-        Log.Info($"馒头喷出{n}团霉菌(落地成毒区,持续伤害 {Difficulty.MoldDps}/跳)");
+        Log.Info($"馒头之神喷出{n}团霉菌(落地成毒区,持续伤害 {Difficulty.MoldDps}/跳)");
     }
 
     private void DoFall()
@@ -300,7 +311,7 @@ internal class GameWorld
         Falling.Add(new FallingMantou { X = Boss.FallTargetX });
         Boss.FallCd = Difficulty.FallCd;
         SoundFx.Big();
-        Log.Info($"馒头从天而降!目标X={Boss.FallTargetX:F0}(伤害 {Difficulty.FallDamage})");
+        Log.Info($"馒头之神从天而降!目标X={Boss.FallTargetX:F0}(伤害 {Difficulty.FallDamage})");
     }
 
     // ================= 实体更新 =================
@@ -318,7 +329,7 @@ internal class GameWorld
             m.X = Math.Clamp(m.X, 40, 1240);
             if (Math.Abs(m.X - Player.X) < 38 && Math.Abs(m.Y - Player.Y) < 85)
             {
-                PlayerDamage(Difficulty.MinionDmg, "脆脆小兵");
+                PlayerDamage(Difficulty.MinionDmg, "脆脆馒头小兵");
                 m.X -= dir * 70;
                 m.X = Math.Clamp(m.X, 40, 1240);
             }
@@ -451,11 +462,41 @@ internal class GameWorld
         }
     }
 
+    private void UpdatePickups(float dt)
+    {
+        foreach (var h in Pickups.ToList())
+        {
+            h.Life -= dt;
+            if (h.Life <= 0)
+            {
+                Pickups.Remove(h);
+                continue;
+            }
+            if (!Player.Dead && Math.Abs(Player.X - h.X) < 40 && Math.Abs(Player.Y - h.Y) < 60)
+            {
+                int healed = Math.Min(h.Heal, Player.MaxHp - Player.Hp);
+                Player.Hp += healed;
+                Pickups.Remove(h);
+                AddText(h.X, h.Y - 80, $"+{healed}", Color.FromArgb(140, 240, 160), false);
+                for (int i = 0; i < 8; i++)
+                    Particles.Add(new Particle
+                    {
+                        X = h.X + Rng(-12, 12), Y = h.Y - 20,
+                        Vx = Rng(-60, 60), Vy = Rng(-150, -40),
+                        Life = 0.7f, MaxLife = 0.7f, Size = Rng(3, 6),
+                        Color = Color.FromArgb(140, 240, 160), Type = 5,
+                    });
+                SoundFx.Hit(); // 拾取音效
+                Log.Info($"拾取鸡肉,回复{healed}点生命(剩余HP {Player.Hp}/{Player.MaxHp})");
+            }
+        }
+    }
+
     private void CheckBossContact()
     {
         if (Boss.Dead || Player.Dead) return;
         if (Math.Abs(Player.X - Boss.X) < 105 && Math.Abs(Player.Y - Boss.Y) < 115)
-            PlayerDamage(Difficulty.ContactDamage, "馒头本体");
+            PlayerDamage(Difficulty.ContactDamage, "馒头之神本体");
     }
 
     // ================= 伤害与胜负 =================
@@ -466,7 +507,7 @@ internal class GameWorld
         Boss.Hp = Math.Max(0, Boss.Hp - amount);
         AddText(Boss.X + Rng(-24, 24), Boss.Y - 160 - Boss.Bounce,
             $"-{amount}", Color.FromArgb(255, 224, 130), amount >= 100);
-        Log.Info($"对馒头造成{amount}点伤害({label}) 剩余HP {Boss.Hp}/{Boss.MaxHp}");
+        Log.Info($"对馒头之神造成{amount}点伤害({label}) 剩余HP {Boss.Hp}/{Boss.MaxHp}");
         if (Boss.Hp <= 0)
         {
             Boss.Dead = true;
@@ -484,7 +525,7 @@ internal class GameWorld
             SpawnCrumbs(Boss.X, Boss.Y - 80, 90);
             Shake = Math.Max(Shake, 22);
             SoundFx.Win();
-            Log.Info("馒头被击败了!玩家胜利");
+            Log.Info("馒头之神被击败了!玩家胜利");
         }
     }
 
@@ -497,7 +538,12 @@ internal class GameWorld
         {
             m.Dead = true;
             SpawnCrumbs(m.X, m.Y - 20, 8);
-            Log.Info($"消灭了一个脆脆小兵(位置 {m.X:F0})");
+            if (_rng.NextDouble() < 0.55)
+            {
+                Pickups.Add(new HealPickup { X = m.X, Y = GameConst.GroundY });
+                Log.Info("脆脆馒头小兵掉下了一块鸡肉");
+            }
+            Log.Info($"消灭了一个脆脆馒头小兵(位置 {m.X:F0})");
         }
     }
 
@@ -524,7 +570,7 @@ internal class GameWorld
             p.Dead = true;
             p.HurtAnim = 1.0f;
             SoundFx.Lose();
-            Log.Info("玩家阵亡,馒头获胜");
+            Log.Info("玩家阵亡,馒头之神获胜");
         }
     }
 
@@ -662,7 +708,7 @@ internal class GameWorld
     {
         if (!Autotest) return;
         Boss.Hp = Math.Clamp(hp, 0, Boss.MaxHp);
-        Log.Info($"[AUTOTEST] 设置馒头HP={Boss.Hp}");
+        Log.Info($"[AUTOTEST] 设置馒头之神HP={Boss.Hp}");
     }
 
     public void DebugSetPlayerHp(int hp)
@@ -677,6 +723,13 @@ internal class GameWorld
         if (!Autotest) return;
         Player.X = Boss.X - 170;
         Player.FacingRight = true;
-        Log.Info("[AUTOTEST] 玩家传送至馒头跟前");
+        Log.Info("[AUTOTEST] 玩家传送至馒头之神跟前");
+    }
+
+    public void DebugSpawnPickup(float x)
+    {
+        if (!Autotest) return;
+        Pickups.Add(new HealPickup { X = x, Y = GameConst.GroundY });
+        Log.Info($"[AUTOTEST] 放置鸡肉 X={x:F0}");
     }
 }
