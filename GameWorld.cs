@@ -53,6 +53,12 @@ internal class GameWorld
         {
             Bubble.Life -= dt;
             if (Bubble.Life <= 0) Bubble = null;
+            else
+            {
+                // 台词气泡跟随玩家移动
+                Bubble.X = Player.X;
+                Bubble.Y = Player.Y - 185;
+            }
         }
 
         if (Player.Dead || Boss.Dead) return; // 胜负已定,只飘粒子
@@ -141,7 +147,7 @@ internal class GameWorld
         }
         else
         {
-            Log.Info("普攻挥空(离馒头之神太远)");
+            Log.Info("普攻挥空(离馒头之神Boss太远)");
         }
 
         // 摔打冲击波波及玩家身边的小兵(即使没够到 Boss 也能拍死小兵)
@@ -199,7 +205,7 @@ internal class GameWorld
             SpawnHeal(p.X, p.Y - 130, 8);
         }
 
-        Bubble = new SpeechBubble { X = p.X, Y = p.Y - 185, Text = "有股淡淡的细菌味,还有股鸡肉味" };
+        Bubble = new SpeechBubble { X = p.X, Y = p.Y - 185, Text = "有股淡淡的细菌味,还有股鸡肉味", Life = 3.2f };
         SpawnCrumbs(Boss.X, Boss.Y - 50, 26);
         Shake = Math.Max(Shake, 16);
         SoundFx.Big();
@@ -261,7 +267,7 @@ internal class GameWorld
     {
         Boss.Action = action;
         Boss.Telegraph = duration;
-        Log.Info($"馒头之神{what}(前摇 {duration:0.00}s)");
+        Log.Info($"馒头之神Boss{what}(前摇 {duration:0.00}s)");
     }
 
     private void DoSummon()
@@ -280,7 +286,7 @@ internal class GameWorld
         Boss.SummonCd = Difficulty.SummonCd;
         SpawnSpores(Boss.X - 30, Boss.Y - 110, 14);
         SoundFx.Big();
-        Log.Info($"馒头之神召唤了{n}个脆脆馒头小兵(小兵HP {Difficulty.MinionHp})");
+        Log.Info($"馒头之神Boss召唤了{n}个脆脆馒头小兵(小兵HP {Difficulty.MinionHp})");
     }
 
     private void DoMold()
@@ -302,7 +308,7 @@ internal class GameWorld
         }
         Boss.MoldCd = Difficulty.MoldCd;
         SoundFx.Big();
-        Log.Info($"馒头之神喷出{n}团霉菌(落地成毒区,持续伤害 {Difficulty.MoldDps}/跳)");
+        Log.Info($"馒头之神Boss喷出{n}团霉菌(落地成毒区,持续伤害 {Difficulty.MoldDps}/跳)");
     }
 
     private void DoFall()
@@ -311,7 +317,7 @@ internal class GameWorld
         Falling.Add(new FallingMantou { X = Boss.FallTargetX });
         Boss.FallCd = Difficulty.FallCd;
         SoundFx.Big();
-        Log.Info($"馒头之神从天而降!目标X={Boss.FallTargetX:F0}(伤害 {Difficulty.FallDamage})");
+        Log.Info($"馒头之神Boss从天而降!目标X={Boss.FallTargetX:F0}(伤害 {Difficulty.FallDamage})");
     }
 
     // ================= 实体更新 =================
@@ -487,7 +493,7 @@ internal class GameWorld
                         Color = Color.FromArgb(140, 240, 160), Type = 5,
                     });
                 SoundFx.Hit(); // 拾取音效
-                Log.Info($"拾取鸡肉,回复{healed}点生命(剩余HP {Player.Hp}/{Player.MaxHp})");
+                Log.Info($"拾取细菌,回复{healed}点生命(剩余HP {Player.Hp}/{Player.MaxHp})");
             }
         }
     }
@@ -496,7 +502,7 @@ internal class GameWorld
     {
         if (Boss.Dead || Player.Dead) return;
         if (Math.Abs(Player.X - Boss.X) < 105 && Math.Abs(Player.Y - Boss.Y) < 115)
-            PlayerDamage(Difficulty.ContactDamage, "馒头之神本体");
+            PlayerDamage(Difficulty.ContactDamage, "馒头之神Boss本体");
     }
 
     // ================= 伤害与胜负 =================
@@ -507,7 +513,7 @@ internal class GameWorld
         Boss.Hp = Math.Max(0, Boss.Hp - amount);
         AddText(Boss.X + Rng(-24, 24), Boss.Y - 160 - Boss.Bounce,
             $"-{amount}", Color.FromArgb(255, 224, 130), amount >= 100);
-        Log.Info($"对馒头之神造成{amount}点伤害({label}) 剩余HP {Boss.Hp}/{Boss.MaxHp}");
+        Log.Info($"对馒头之神Boss造成{amount}点伤害({label}) 剩余HP {Boss.Hp}/{Boss.MaxHp}");
         if (Boss.Hp <= 0)
         {
             Boss.Dead = true;
@@ -525,7 +531,7 @@ internal class GameWorld
             SpawnCrumbs(Boss.X, Boss.Y - 80, 90);
             Shake = Math.Max(Shake, 22);
             SoundFx.Win();
-            Log.Info("馒头之神被击败了!玩家胜利");
+            Log.Info("馒头之神Boss被击败了!玩家胜利");
         }
     }
 
@@ -541,7 +547,7 @@ internal class GameWorld
             if (_rng.NextDouble() < 0.55)
             {
                 Pickups.Add(new HealPickup { X = m.X, Y = GameConst.GroundY });
-                Log.Info("脆脆馒头小兵掉下了一块鸡肉");
+                Log.Info("脆脆馒头小兵掉下了一个细菌");
             }
             Log.Info($"消灭了一个脆脆馒头小兵(位置 {m.X:F0})");
         }
@@ -570,7 +576,7 @@ internal class GameWorld
             p.Dead = true;
             p.HurtAnim = 1.0f;
             SoundFx.Lose();
-            Log.Info("玩家阵亡,馒头之神获胜");
+            Log.Info("玩家阵亡,馒头之神Boss获胜");
         }
     }
 
@@ -708,7 +714,7 @@ internal class GameWorld
     {
         if (!Autotest) return;
         Boss.Hp = Math.Clamp(hp, 0, Boss.MaxHp);
-        Log.Info($"[AUTOTEST] 设置馒头之神HP={Boss.Hp}");
+        Log.Info($"[AUTOTEST] 设置馒头之神BossHP={Boss.Hp}");
     }
 
     public void DebugSetPlayerHp(int hp)
@@ -723,13 +729,20 @@ internal class GameWorld
         if (!Autotest) return;
         Player.X = Boss.X - 170;
         Player.FacingRight = true;
-        Log.Info("[AUTOTEST] 玩家传送至馒头之神跟前");
+        Log.Info("[AUTOTEST] 玩家传送至馒头之神Boss跟前");
+    }
+
+    public void DebugSetPlayerX(float x)
+    {
+        if (!Autotest) return;
+        Player.X = Math.Clamp(x, 40, GameConst.ScreenW - 40);
+        Log.Info($"[AUTOTEST] 设置玩家X={Player.X:F0}");
     }
 
     public void DebugSpawnPickup(float x)
     {
         if (!Autotest) return;
         Pickups.Add(new HealPickup { X = x, Y = GameConst.GroundY });
-        Log.Info($"[AUTOTEST] 放置鸡肉 X={x:F0}");
+        Log.Info($"[AUTOTEST] 放置细菌 X={x:F0}");
     }
 }

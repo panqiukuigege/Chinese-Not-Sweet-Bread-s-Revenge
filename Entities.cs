@@ -117,7 +117,7 @@ public class HealPickup
 {
     public float X, Y;
     public float Life = 8f, MaxLife = 8f;
-    public int Heal = 20; // 一块鸡肉回血量
+    public int Heal = 20; // 一个细菌回血量
 }
 
 public class MoldBlob

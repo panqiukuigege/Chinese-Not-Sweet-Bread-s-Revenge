@@ -144,7 +144,7 @@ internal static class Renderer
         DrawHud(g, w);
     }
 
-    // ================= Boss:馒头之神 =================
+    // ================= Boss:馒头之神Boss =================
 
     private static void DrawBoss(Graphics g, GameWorld w)
     {
@@ -238,7 +238,7 @@ internal static class Renderer
         }
 
         DrawHealthBar(g, cx - 130, baseY - hh - 70, 260, 16, b.Hp, b.MaxHp,
-            Color.FromArgb(232, 90, 76), Color.FromArgb(40, 30, 28), "馒头之神", FTiny);
+            Color.FromArgb(232, 90, 76), Color.FromArgb(40, 30, 28), "馒头之神Boss", FTiny);
     }
 
     private static void DrawBossFace(Graphics g, GameWorld w, float cx, float eyeY)
@@ -341,20 +341,27 @@ internal static class Renderer
         using (var glow = new SolidBrush(Color.FromArgb(70, 140, 240, 160)))
             g.FillEllipse(glow, cx - 20, gy - 10, 40, 12);
 
-        // 鸡腿
-        using (var meat = new SolidBrush(Color.FromArgb(214, 146, 62)))
-            g.FillEllipse(meat, cx - 9, gy - 26, 18, 16);
-        using (var skin = new SolidBrush(Color.FromArgb(255, 205, 130)))
-            g.FillEllipse(skin, cx - 5, gy - 24, 10, 9);
-        using var bone = new Pen(Color.FromArgb(245, 240, 230), 3);
-        g.DrawLine(bone, cx + 8, gy - 18, cx + 16, gy - 28);
-        using (var knob = new SolidBrush(Color.FromArgb(245, 240, 230)))
+        // 细菌(胶囊状菌体 + 菌毛)
+        using (var dark = new Pen(Color.FromArgb(52, 130, 82), 2))
+            g.DrawEllipse(dark, cx - 15, gy - 32, 30, 22);
+        using (var body = new SolidBrush(Color.FromArgb(110, 200, 130)))
+            g.FillEllipse(body, cx - 13, gy - 30, 26, 18);
+        using (var spot = new SolidBrush(Color.FromArgb(46, 96, 60)))
         {
-            g.FillEllipse(knob, cx + 14, gy - 33, 6, 6);
-            g.FillEllipse(knob, cx + 19, gy - 38, 6, 6);
+            g.FillEllipse(spot, cx - 4, gy - 26, 4, 4);
+            g.FillEllipse(spot, cx + 5, gy - 21, 3, 3);
+        }
+        using (var cilia = new Pen(Color.FromArgb(60, 140, 90), 2))
+        {
+            g.DrawLine(cilia, cx - 13, gy - 27, cx - 20, gy - 30);
+            g.DrawLine(cilia, cx - 14, gy - 21, cx - 21, gy - 22);
+            g.DrawLine(cilia, cx - 13, gy - 15, cx - 20, gy - 14);
+            g.DrawLine(cilia, cx + 13, gy - 27, cx + 20, gy - 30);
+            g.DrawLine(cilia, cx + 14, gy - 21, cx + 21, gy - 22);
+            g.DrawLine(cilia, cx + 13, gy - 15, cx + 20, gy - 14);
         }
 
-        DrawFloatAbove(g, "鸡肉", cx, gy - 52, Color.FromArgb(255, 220, 170), FTiny);
+        DrawFloatAbove(g, "细菌", cx, gy - 52, Color.FromArgb(255, 220, 170), FTiny);
     }
 
     private static void DrawMoldBlob(Graphics g, MoldBlob bl)
@@ -816,7 +823,7 @@ internal static class Renderer
         var fsf = new StringFormat { Alignment = StringAlignment.Center };
         g.DrawString("鼠标 / 方向键 选择 · 回车确认 · 战斗中 ESC 暂停", FSmall, foot,
             new RectangleF(0, 690, GameConst.ScreenW, 22), fsf);
-        g.DrawString("v1.1.0 · MiniEggyStudio", FTiny, foot,
+        g.DrawString("v1.2.0 · MiniEggyStudio", FTiny, foot,
             new RectangleF(GameConst.ScreenW - 230, GameConst.ScreenH - 24, 220, 18),
             new StringFormat { Alignment = StringAlignment.Far });
     }
